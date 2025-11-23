@@ -1,5 +1,4 @@
 import { createLlm } from "@/utils/llm"
-import type { ChatCompletionMessageParam } from "openai/resources"
 
 import type { PlasmoMessaging } from "@plasmohq/messaging"
 
@@ -17,11 +16,11 @@ END OF TRANSCRIPT
 
 async function createChatCompletion(
   model: string,
-  messages: ChatCompletionMessageParam[],
+  messages: Array<{ role: string; content: string }>,
   context: any
 ) {
-  const llm = createLlm(context.openAIKey)
-  console.log("Creating Chat Completion")
+  const genAI = createLlm(context.geminiKey)
+  console.log("Creating Chat Completion with Gemini")
 
   const parsed = context.transcript.events
     .filter((x: { segs: any }) => x.segs)
@@ -34,16 +33,41 @@ async function createChatCompletion(
     "{transcript}",
     parsed
   )
-  messages.unshift({ role: "system", content: SYSTEM_WITH_CONTEXT })
 
-  console.log("Messages sent to OpenAI")
-  console.log(messages)
-
-  return llm.beta.chat.completions.stream({
-    messages: messages,
-    model: model || "gpt-3.5-turbo",
-    stream: true
+  // Convert messages to Gemini format
+  // Gemini uses a different format: { role, parts: [{ text }] }
+  const geminiModel = genAI.getGenerativeModel({ 
+    model: model || "gemini-2.0-flash-exp",
+    systemInstruction: SYSTEM_WITH_CONTEXT
   })
+
+  // Convert OpenAI format messages to Gemini format
+  const history: Array<{ role: string; parts: Array<{ text: string }> }> = []
+  const lastMessage = messages[messages.length - 1]
+  
+  // Build conversation history (skip system message as it's in systemInstruction)
+  for (let i = 0; i < messages.length - 1; i++) {
+    const msg = messages[i]
+    if (msg.role !== "system") {
+      history.push({
+        role: msg.role === "assistant" ? "model" : "user",
+        parts: [{ text: msg.content }]
+      })
+    }
+  }
+
+  // If there's history, use startChat, otherwise use generateContentStream
+  if (history.length > 0) {
+    const chat = geminiModel.startChat({ history })
+    console.log("Messages sent to Gemini (with history)")
+    console.log({ history, currentMessage: lastMessage.content })
+    return chat.sendMessageStream(lastMessage.content)
+  } else {
+    // First message - no history yet
+    console.log("Messages sent to Gemini (first message)")
+    console.log({ currentMessage: lastMessage.content })
+    return geminiModel.generateContentStream(lastMessage.content)
+  }
 }
 
 const handler: PlasmoMessaging.PortHandler = async (req, res) => {
@@ -61,19 +85,19 @@ const handler: PlasmoMessaging.PortHandler = async (req, res) => {
   console.log(context)
 
   try {
-    const completion = await createChatCompletion(model, messages, context)
+    const stream = await createChatCompletion(model, messages, context)
 
-    completion.on("content", (delta, snapshot) => {
-      cumulativeDelta += delta
-      // console.log("Cumulative Delta")
-      // console.log(cumulativeDelta)
-      res.send({ message: cumulativeDelta, error: null, isEnd: false })
-    })
+    for await (const chunk of stream) {
+      const chunkText = chunk.text()
+      if (chunkText) {
+        cumulativeDelta += chunkText
+        res.send({ message: cumulativeDelta, error: null, isEnd: false })
+      }
+    }
 
-    completion.on("end", () => {
-      res.send({ message: "END", error: null, isEnd: true })
-    })
+    res.send({ message: "END", error: null, isEnd: true })
   } catch (error) {
+    console.error("Gemini API error:", error)
     res.send({ error: "something went wrong" })
   }
 }

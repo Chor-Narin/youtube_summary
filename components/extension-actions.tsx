@@ -6,7 +6,7 @@ import { useCopyToClipboard } from "@/lib/hooks/use-copy-to-clipboard"
 // prettier-ignore
 import { ActivityLogIcon, CaretSortIcon, ChatBubbleIcon, CheckIcon, Link2Icon, Pencil2Icon } from "@radix-ui/react-icons";
 
-import { IconOpenAI } from "@/components/ui/icons"
+import { IconGoogle } from "@/components/ui/icons"
 import { useExtension } from "@/contexts/extension-context"
 
 interface ExtensionActionsProps {}
@@ -24,7 +24,7 @@ export default function ExtensionActions({}: ExtensionActionsProps) {
 
   return (
     <div className="p-2.5 px-3 dark:bg-[#0f0f0f] dark:text-white rounded-md flex items-center justify-between border border-zinc-200 dark:border-zinc-800">
-      <IconOpenAI className="h-6 w-6 opacity-50 ml-2" />
+      <IconGoogle className="h-6 w-6 opacity-50 ml-2" />
       <div className="flex justify-center items-center space-x-2">
         <div className="flex -space-x-px">
           <Button

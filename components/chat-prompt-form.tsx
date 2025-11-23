@@ -2,15 +2,18 @@ import { Button } from "@/components/ui/button"
 import { TooltipWrapper } from "@/components/ui/tooltip-wrapper"
 import { useChat } from "@/contexts/chat-context"
 import { useExtension } from "@/contexts/extension-context"
-import { openAIKeyAtom } from "@/lib/atoms/openai"
 import { useEnterSubmit } from "@/lib/hooks/use-enter-submit"
 import { cn } from "@/lib/utils"
 import { PaperPlaneIcon } from "@radix-ui/react-icons"
 import { useAtomValue } from "jotai"
-import React, { useEffect, useRef } from "react"
+import React, { useEffect, useRef, useState } from "react"
 import Textarea from "react-textarea-autosize"
 
 import { usePort } from "@plasmohq/messaging/hook"
+import { sessionAtom } from "@/lib/atoms/auth"
+import { supabase } from "@/lib/supabase"
+
+const FREE_TIER_LIMIT = 5
 
 interface PromptFormProps {
   className?: string
@@ -24,7 +27,10 @@ type Message = {
 export default function PromptForm({ className }: PromptFormProps) {
   const port = usePort("chat")
   const { extensionData } = useExtension()
-  const openAIKey = useAtomValue(openAIKeyAtom)
+
+  const session = useAtomValue(sessionAtom)
+  const [usage, setUsage] = useState(0)
+  const [isPremium, setIsPremium] = useState(false)
 
   const {
     chatMessages,
@@ -45,6 +51,26 @@ export default function PromptForm({ className }: PromptFormProps) {
     }
   }, [])
 
+  useEffect(() => {
+    async function fetchUserData() {
+      if (session?.user) {
+        const { data, error } = await supabase
+          .from("users")
+          .select("usage, subscription_status")
+          .eq("id", session.user.id)
+          .single()
+
+        if (data) {
+          setUsage(data.usage)
+          setIsPremium(data.subscription_status === "premium")
+        } else if (error) {
+          console.error("Error fetching user data:", error)
+        }
+      }
+    }
+    fetchUserData()
+  }, [session])
+
   async function generateChat(model: string, messages: any) {
     console.log("Function That Generates Chat Called")
 
@@ -57,7 +83,7 @@ export default function PromptForm({ className }: PromptFormProps) {
     port.send({
       model: model,
       messages: messages,
-      context: { ...extensionData, openAIKey }
+      context: { ...extensionData }
     })
   }
 
@@ -88,15 +114,7 @@ export default function PromptForm({ className }: PromptFormProps) {
     setChatIsError(false)
   }, [port.data?.message])
 
-  // React.useEffect(() => {
-  //       setChatMessages([
-  //     ...chatMessages,
-  //     {
-  //       role: "assistant",
-  //       content: port.data.message
-  //     }
-  //   ])
-  // },
+  const isSubmitDisabled = chatPrompt === "" || (!isPremium && usage >= FREE_TIER_LIMIT)
 
   return (
     <form
@@ -107,6 +125,11 @@ export default function PromptForm({ className }: PromptFormProps) {
       )}
       onSubmit={async (e: any) => {
         e.preventDefault()
+
+        if (isSubmitDisabled) {
+          alert("Free tier limit exceeded. Please upgrade to premium.")
+          return
+        }
 
         // Blur focus on mobile
         if (window.innerWidth < 600) {
@@ -146,14 +169,6 @@ export default function PromptForm({ className }: PromptFormProps) {
         // var response = await generateChat(e)
       }}>
       <div className="relative flex max-h-60 w-full grow flex-col overflow-hidden rounded-md  border border-zinc-200 dark:border-zinc-800">
-        {/* <div className="absolute left-0 top-4 pl-3">
-          <TooltipWrapper text="Tools">
-            <Button variant="outline" size="icon">
-              <LightningBoltIcon className="h-4 w-4 opacity-50" />
-            </Button>
-          </TooltipWrapper>
-        </div> */}
-
         <Textarea
           ref={inputRef}
           tabIndex={0}
@@ -169,16 +184,16 @@ export default function PromptForm({ className }: PromptFormProps) {
           rows={1}
           value={chatPrompt}
           onChange={(e) => setChatPrompt(e.target.value)}
+          disabled={isSubmitDisabled}
         />
 
-        {/* Center using top */}
         <div className="absolute right-0 top-[10px] pr-3">
           <TooltipWrapper text="Send message">
             <Button
               type="submit"
               size="icon"
               variant="outline"
-              disabled={chatPrompt === ""}
+              disabled={isSubmitDisabled}
               className="size-[32px]">
               <PaperPlaneIcon className="h-4.5 w-4.5" />
             </Button>

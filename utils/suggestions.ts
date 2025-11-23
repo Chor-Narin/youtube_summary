@@ -1,9 +1,7 @@
 import { correctJsonString } from "@/utils/json-autocomplete"
-import { llm } from "@/utils/llm"
+import { createLlm } from "@/utils/llm"
 
 import type { PlasmoMessaging } from "@plasmohq/messaging"
-
-// use https://github.com/st3w4r/openai-partial-stream to stream the response
 
 const SYSTEM = `
 Using the transcript and relevant metadata (including the video title and description) of a YouTube video, generate 4 to 5 simple conversation starter questions related to the video content. Each question shouldn't be long Your response should be in json format.
@@ -22,7 +20,9 @@ END OF TRANSCRIPT
 `
 
 async function createSuggestionsCompletion(model: string, context: any) {
-  console.log("Creating Suggestions Completion")
+  console.log("Creating Suggestions Completion with Gemini")
+
+  const genAI = createLlm(context.geminiKey)
 
   const parsed = context.transcript.events
     .filter((x: { segs: any }) => x.segs)
@@ -35,12 +35,15 @@ async function createSuggestionsCompletion(model: string, context: any) {
     "{transcript}",
     parsed
   )
-  return llm.beta.chat.completions.stream({
-    messages: [{ role: "user", content: SYSTEM_WITH_CONTEXT }],
-    model: "gpt-3.5-turbo-1106",
-    stream: true,
-    response_format: { type: "json_object" }
+
+  const geminiModel = genAI.getGenerativeModel({ 
+    model: model || "gemini-2.0-flash-exp",
+    systemInstruction: `You must respond with valid JSON only. ${SYSTEM_WITH_CONTEXT}`
   })
+
+  const prompt = `Generate 4 to 5 simple conversation starter questions related to the video content. Respond with JSON format: {"questions": ["question1", "question2", ...]}`
+
+  return geminiModel.generateContentStream(prompt)
 }
 
 const handler: PlasmoMessaging.PortHandler = async (req, res) => {
@@ -55,22 +58,23 @@ const handler: PlasmoMessaging.PortHandler = async (req, res) => {
   console.log(context)
 
   try {
-    const completion = await createSuggestionsCompletion(model, context)
+    const stream = await createSuggestionsCompletion(model, context)
 
-    completion.on("content", (delta, snapshot) => {
-      cumulativeDelta += delta
+    for await (const chunk of stream) {
+      const chunkText = chunk.text()
+      if (chunkText) {
+        cumulativeDelta += chunkText
 
-      const correctJson = correctJsonString(cumulativeDelta)
-      console.log("Correct Json")
+        const correctJson = correctJsonString(cumulativeDelta)
+        console.log("Correct Json")
+        console.log(correctJson)
+        res.send({ message: correctJson, error: "", isEnd: false })
+      }
+    }
 
-      console.log(correctJson)
-      res.send({ message: correctJson, error: "", isEnd: false })
-    })
-
-    completion.on("end", () => {
-      res.send({ message: "END", error: "", isEnd: true })
-    })
+    res.send({ message: "END", error: "", isEnd: true })
   } catch (error) {
+    console.error("Gemini API error:", error)
     res.send({ error: "something went wrong" })
   }
 }

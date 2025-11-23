@@ -1,4 +1,4 @@
-import { IconOpenAI, IconUser } from "@/components/ui/icons"
+import { IconGoogle, IconUser } from "@/components/ui/icons"
 import type { Message } from "@/lib/constants"
 
 import Markdown from "./markdown"
@@ -12,7 +12,7 @@ export default function ChatItem({ message }: ChatItemProps) {
   return (
     <div className="group relative flex items-start px-8 py-5">
       <div className="flex h-10 w-10 shrink-0 select-none items-center justify-center rounded-md  border border-zinc-200 dark:border-zinc-800 -mt-1">
-        {message.role === "user" ? <IconUser /> : <IconOpenAI />}
+        {message.role === "user" ? <IconUser /> : <IconGoogle />}
       </div>
       <div className="ml-4 flex-1 space-y-2 overflow-hidden px-1">
         {message.role === "assistant" && !message.content ? (

@@ -1,4 +1,4 @@
-import { IconOpenAI, MetaLlama } from "@/components/ui/icons"
+import { IconGoogle } from "@/components/ui/icons"
 
 export type Prompt = {
   value: string
@@ -77,21 +77,9 @@ Please ensure that the summary, bullet points, and explanations fit within the 3
 
 export const models: Model[] = [
   {
-    value: "default",
-    label: "GPT-3.5",
-    content: "gpt-3.5-turbo",
-    icon: <IconOpenAI className="h-4 w-4 opacity-70" />
-  },
-  {
-    value: "GPT-4",
-    label: "GPT-4",
-    content: "gpt-4-turbo",
-    icon: <IconOpenAI className="h-4 w-4 opacity-70" />
-  },
-  {
-    value: "GPT-4o",
-    label: "GPT-4o",
-    content: "gpt-4o",
-    icon: <IconOpenAI className="h-4 w-4 opacity-70" />
+    value: "premium",
+    label: "Premium Model",
+    content: "premium-model", // This will be replaced by the actual model based on subscription
+    icon: <IconGoogle className="h-4 w-4 opacity-70" />
   }
 ]

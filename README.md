@@ -45,13 +45,10 @@ To install and run the YouTube Chat Extension locally, follow these steps:
    cd youtube-chat-extension
    ```
 
-2. Add your OpenAI API key. Replace `YOUR_API_KEY` with your actual key in the files `chat.ts` and `completion.ts`
-
-   ```typescript
-   const openai = new OpenAI({
-     apiKey: "YOUR_API_KEY"
-   })
-   ```
+2. Get your Gemini API key:
+   - Visit [Google AI Studio](https://makersuite.google.com/app/apikey) to get your free API key
+   - After installing the extension, you'll be prompted to enter your API key in the extension interface
+   - Alternatively, you can set it programmatically in the extension settings
 
 3. Install the dependencies and build the project:
 
@@ -68,7 +65,7 @@ To install and run the YouTube Chat Extension locally, follow these steps:
 
 5. Open YouTube and start chatting with videos! :)
 
-> The extension does not support the new YouTube layout. To revert to the old layout, use the uBlock Origin extension. The extension should then work correctly.
+> ✅ The extension now supports both the old and new YouTube layouts automatically!
 
 
 
@@ -87,7 +84,7 @@ By using this software, you agree to the terms of the license.
 
 This project wouldn't be possible without the following resources:
 
-- [OpenAI API](https://openai.com/api/)
+- [Google Gemini API](https://ai.google.dev/)
 - [React](https://reactjs.org)
 - [Tailwind CSS](https://tailwindcss.com)
 - [Plasmo Extension](https://www.plasmo.com)
